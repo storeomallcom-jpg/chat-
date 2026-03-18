@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>B-Chat Widget</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+
+<!--
+  ╔═══════════════════════════════════════════════════════════════╗
+  ║  B-CHAT GLOBAL — Customer Chat Widget                         ║
+  ║                                                               ║
+  ║  EMBED ON ANY WEBSITE:                                        ║
+  ║  <iframe                                                      ║
+  ║    src="https://yourdomain.com/chat.html?merchant=MERCHANT_ID"║
+  ║    style="border:none;width:400px;height:600px">              ║
+  ║  </iframe>                                                    ║
+  ║                                                               ║
+  ║  OR use the generated embed code in your dashboard Setup tab. ║
+  ╚═══════════════════════════════════════════════════════════════╝
+-->
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080f1f;--bg2:#0d1930;
+  --glass:rgba(255,255,255,.05);--glass-b:rgba(255,255,255,.1);
+  --accent:#3B82F6;--accent-2:#06B6D4;
+  --text:#F0F4FF;--muted:#8899BB;--dim:#3A4A6A;
+  --success:#10B981;--danger:#EF4444;
+  --radius:16px;--radius-sm:10px;
+  --brand:var(--accent);
+}
+html,body{height:100%;background:transparent}
+body{
+  font-family:'DM Sans',sans-serif;
+  display:flex;flex-direction:column;
+  height:100vh;
+}
+/* RTL support */
+body.rtl{direction:rtl}
+
+/* WIDGET CONTAINER */
+.widget{
+  display:flex;flex-direction:column;height:100%;
+  background:var(--bg);
+  border-radius:var(--radius);
+  overflow:hidden;
+  box-shadow:0 25px 80px rgba(0,0,0,.6);
+  border:1px solid var(--glass-b);
+}
+/* HEADER */
+.chat-header{
+  padding:1rem 1.2rem;
+  background:linear-gradient(135deg,var(--brand),var(--accent-2));
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.bot-info{display:flex;align-items:center;gap:.75rem}
+.bot-avatar{
+  width:38px;height:38px;border-radius:50%;
+  background:rgba(255,255,255,.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;border:2px solid rgba(255,255,255,.3);
+}
+.bot-name-wrap{}
+.bot-name{font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;color:#fff}
+.bot-status{font-size:.75rem;color:rgba(255,255,255,.7);display:flex;align-items:center;gap:.3rem}
+.bot-status::before{content:'●';color:#4ADE80;font-size:.55rem;animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.header-actions{display:flex;gap:.4rem}
+.hdr-btn{
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(255,255,255,.15);border:none;color:#fff;
+  cursor:pointer;font-size:.85rem;transition:.2s;
+  display:flex;align-items:center;justify-content:center;
+}
+.hdr-btn:hover{background:rgba(255,255,255,.25)}
+
+/* MESSAGES */
+.messages{
+  flex:1;overflow-y:auto;padding:1rem;
+  display:flex;flex-direction:column;gap:.75rem;
+  scroll-behavior:smooth;
+}
+.messages::-webkit-scrollbar{width:4px}
+.messages::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
+.msg-row{display:flex;gap:.5rem;align-items:flex-end;max-width:100%}
+.msg-row.user{flex-direction:row-reverse}
+.msg-avatar{
+  width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  background:var(--glass);border:1px solid var(--glass-b);
+  display:flex;align-items:center;justify-content:center;font-size:.85rem;
+}
+.msg-bubble{
+  max-width:75%;padding:.65rem .9rem;border-radius:14px;
+  font-size:.88rem;line-height:1.55;word-break:break-word;
+}
+.msg-bubble.bot{
+  background:var(--bg2);border:1px solid var(--glass-b);color:var(--text);
+  border-bottom-left-radius:4px;
+}
+.msg-bubble.user{
+  background:linear-gradient(135deg,var(--brand),var(--accent-2));
+  color:#fff;border-bottom-right-radius:4px;
+}
+body.rtl .msg-bubble.bot{border-bottom-left-radius:14px;border-bottom-right-radius:4px}
+body.rtl .msg-bubble.user{border-bottom-right-radius:14px;border-bottom-left-radius:4px}
+.msg-time{font-size:.7rem;color:var(--dim);margin-top:.3rem;text-align:right}
+body.rtl .msg-time{text-align:left}
+/* Typing dots */
+.typing-bubble{padding:.75rem 1rem}
+.typing-dots{display:flex;gap:.25rem;align-items:center}
+.typing-dots span{
+  width:7px;height:7px;border-radius:50%;background:var(--muted);
+  animation:typingPop 1.2s infinite;
+}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes typingPop{0%,80%,100%{transform:scale(0.8);opacity:.5}40%{transform:scale(1.2);opacity:1}}
+
+/* QUICK REPLIES */
+.quick-replies{
+  display:flex;flex-wrap:wrap;gap:.4rem;padding:.5rem 1rem;
+}
+.quick-chip{
+  padding:.4rem .85rem;border-radius:50px;
+  background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25);
+  color:#93C5FD;font-size:.8rem;font-weight:500;cursor:pointer;
+  transition:.2s;white-space:nowrap;
+}
+.quick-chip:hover{background:rgba(59,130,246,.2);border-color:rgba(59,130,246,.4)}
+
+/* PRODUCT CARD */
+.product-list{display:flex;flex-direction:column;gap:.5rem;padding:.25rem 0}
+.product-card{
+  background:var(--bg2);border:1px solid var(--glass-b);
+  border-radius:var(--radius-sm);padding:.75rem;
+  cursor:pointer;transition:.2s;
+}
+.product-card:hover{border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.05)}
+.prod-name{font-weight:600;font-size:.88rem;margin-bottom:.2rem}
+.prod-price{color:var(--success);font-weight:700;font-size:.9rem}
+.prod-desc{color:var(--muted);font-size:.8rem;margin-top:.2rem}
+
+/* ORDER SUMMARY */
+.order-summary{
+  background:var(--bg2);border:1px solid var(--glass-b);
+  border-radius:var(--radius-sm);padding:1rem;font-size:.85rem;
+}
+.order-summary h4{font-family:'Syne',sans-serif;font-weight:700;margin-bottom:.75rem;font-size:.9rem}
+.order-row{display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--dim)}
+.order-row:last-child{border-bottom:none;font-weight:700;color:var(--success)}
+.confirm-btns{display:flex;gap:.5rem;margin-top:.75rem}
+.confirm-btn{
+  flex:1;padding:.6rem;border-radius:50px;border:none;cursor:pointer;
+  font-family:'Syne',sans-serif;font-weight:600;font-size:.85rem;transition:.2s;
+}
+.confirm-yes{background:linear-gradient(135deg,var(--brand),var(--accent-2));color:#fff}
+.confirm-yes:hover{opacity:.9}
+.confirm-no{background:var(--glass);border:1px solid var(--glass-b);color:var(--muted)}
+.confirm-no:hover{background:var(--glass-b)}
+
+/* INPUT BAR */
+.input-bar{
+  padding:.75rem 1rem;border-top:1px solid var(--glass-b);
+  display:flex;gap:.5rem;align-items:flex-end;
+  background:var(--bg);flex-shrink:0;
+}
+.chat-input{
+  flex:1;padding:.65rem .9rem;
+  background:rgba(255,255,255,.06);border:1px solid var(--glass-b);
+  border-radius:50px;color:var(--text);font-size:.88rem;
+  font-family:'DM Sans',sans-serif;outline:none;resize:none;
+  max-height:100px;overflow-y:auto;line-height:1.5;
+  transition:.2s;
+}
+.chat-input:focus{border-color:var(--brand);background:rgba(59,130,246,.05)}
+.chat-input::placeholder{color:var(--dim)}
+.send-btn{
+  width:38px;height:38px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--brand),var(--accent-2));
+  border:none;color:#fff;font-size:1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:.2s;box-shadow:0 4px 12px rgba(59,130,246,.35);
+}
+.send-btn:hover{transform:scale(1.08)}
+.send-btn:disabled{opacity:.5;transform:none;cursor:not-allowed}
+/* POWERED BY */
+.powered{
+  text-align:center;padding:.4rem;font-size:.72rem;
+  color:var(--dim);border-top:1px solid rgba(255,255,255,.03);
+  background:var(--bg);flex-shrink:0;
+}
+.powered a{color:var(--muted);text-decoration:none}
+
+/* WELCOME SCREEN */
+#welcomeScreen{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:2rem;
+  flex:1;
+}
+.welcome-avatar{font-size:3rem;margin-bottom:1rem}
+.welcome-title{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;margin-bottom:.5rem}
+.welcome-sub{color:var(--muted);font-size:.9rem;max-width:240px;margin:0 auto 2rem}
+.start-btn{
+  padding:.75rem 2rem;border-radius:50px;border:none;cursor:pointer;
+  background:linear-gradient(135deg,var(--brand),var(--accent-2));
+  color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;
+  box-shadow:0 4px 20px rgba(59,130,246,.35);transition:.2s;
+}
+.start-btn:hover{transform:translateY(-2px)}
+
+/* Spinner */
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="widget">
+  <div class="chat-header">
+    <div class="bot-info">
+      <div class="bot-avatar" id="botAvatar">🤖</div>
+      <div class="bot-name-wrap">
+        <div class="bot-name" id="botName">B-Chat</div>
+        <div class="bot-status">Online · Ready to help</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="hdr-btn" onclick="resetChat()" title="New conversation">↺</button>
+    </div>
+  </div>
+
+  <!-- WELCOME / CHAT AREA -->
+  <div id="welcomeScreen">
+    <div class="welcome-avatar" id="welcomeEmoji">🛍️</div>
+    <div class="welcome-title" id="welcomeTitle">Welcome!</div>
+    <div class="welcome-sub" id="welcomeSub">Your AI shopping assistant is ready. I speak 6 languages!</div>
+    <button class="start-btn" onclick="startChat()">Start Shopping →</button>
+  </div>
+
+  <div class="messages" id="messages" style="display:none"></div>
+  <div class="quick-replies" id="quickReplies" style="display:none"></div>
+
+  <div class="input-bar" id="inputBar" style="display:none">
+    <textarea
+      class="chat-input" id="chatInput" rows="1"
+      placeholder="Type a message…"
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"
+    ></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendUserMsg()">➤</button>
+  </div>
+  <div class="powered">Powered by <a href="#" target="_blank">B-Chat Global</a></div>
+</div>
+
+<script>
+  initSupabase();
+  const sb = supabase;
+
+  // ── STATE ──────────────────────────────────────────────────────
+  let merchantId = null;
+  let merchantProfile = null;
+  let products = [];
+  let conversationHistory = [];
+  let detectedLang = 'en';
+  let sessionId = 'sess_' + Math.random().toString(36).slice(2);
+  let orderState = {
+    collecting: false,
+    name: null, phone: null, address: null,
+    items: [], total: 0,
+    step: null,
+  };
+  let isTyping = false;
+
+  // ── BOOT ──────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', async () => {
+    const params = new URLSearchParams(window.location.search);
+    merchantId = params.get('merchant') || params.get('m');
+
+    if (!merchantId) {
+      document.getElementById('welcomeSub').textContent = 'Widget not configured. Add ?merchant=ID to the URL.';
+      return;
+    }
+
+    // Load merchant profile
+    const { data: p } = await sb.from('profiles').select('bot_name,brand_color,sync_url,welcome_message').eq('id', merchantId).single();
+    if (p) {
+      merchantProfile = p;
+      document.getElementById('botName').textContent = p.bot_name || 'B-Chat';
+      document.getElementById('welcomeTitle').textContent = `Chat with ${p.bot_name || 'B-Chat'}`;
+      document.getElementById('welcomeSub').textContent = p.welcome_message || 'Your AI shopping assistant is ready. I speak 6 languages!';
+      // Apply brand color
+      document.documentElement.style.setProperty('--brand', p.brand_color || '#3B82F6');
+    }
+
+    // Load products from sync URL
+    if (p?.sync_url) await fetchProducts(p.sync_url);
+  });
+
+  async function fetchProducts(url) {
+    try {
+      const res = await fetch(url);
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('json')) {
+        const data = await res.json();
+        products = Array.isArray(data) ? data : (data.products || data.items || []);
+      } else {
+        // CSV: name,price,description
+        const text = await res.text();
+        const lines = text.trim().split('\n');
+        const header = lines[0].split(',').map(h => h.trim().toLowerCase());
+        products = lines.slice(1).map(line => {
+          const vals = line.split(',');
+          const obj = {};
+          header.forEach((h, i) => obj[h] = (vals[i] || '').trim());
+          return obj;
+        });
+      }
+    } catch (e) {
+      console.warn('Product sync failed:', e.message);
+    }
+  }
+
+  // ── CHAT START ────────────────────────────────────────────────
+  function startChat() {
+    document.getElementById('welcomeScreen').style.display = 'none';
+    document.getElementById('messages').style.display = 'flex';
+    document.getElementById('quickReplies').style.display = 'flex';
+    document.getElementById('inputBar').style.display = 'flex';
+
+    // Opening quick replies
+    showQuickReplies(['Browse products 🛍️', 'Special offers 🎁', 'Help me choose ✨', 'Check prices 💰']);
+
+    // First AI greeting
+    aiGreet();
+  }
+
+  async function aiGreet() {
+    const sysPrompt = buildSystemPrompt();
+    conversationHistory = [];
+    const greet = { role: 'user', content: 'hi' };
+    conversationHistory.push(greet);
+    await streamBotReply([greet], sysPrompt, true);
+  }
+
+  // ── SYSTEM PROMPT ─────────────────────────────────────────────
+  function buildSystemPrompt() {
+    const productStr = products.length
+      ? products.map(p => `- ${p.name}: $${p.price}${p.description ? ' — ' + p.description : ''}`).join('\n')
+      : 'No products loaded yet (merchant needs to set their sync URL).';
+
+    return `You are ${merchantProfile?.bot_name || 'B-Chat'}, a professional AI sales assistant for an online store.
+
+LANGUAGE RULES:
+- Detect the customer's language from their FIRST message and always respond in that language.
+- Supported: English, Arabic (including Moroccan Darija), French, Spanish, German, Swedish.
+- For Arabic/Darija: match their exact dialect. If they write in Darija, reply in Darija.
+- If they write in French, reply in French. Never switch languages unless they do.
+- Set RTL layout for Arabic: if you detect Arabic, reply with [RTL] at the very start of your message.
+
+SALES RULES:
+- Be warm, conversational, and helpful. Max 3 sentences per message unless listing products.
+- Proactively recommend products based on what they say.
+- Create urgency naturally: "only a few left", "popular this week".
+- Always guide toward completing an order.
+
+ORDER COLLECTION:
+- When a customer wants to buy, collect in this order:
+  1. Their full name
+  2. Their phone number  
+  3. Their delivery address
+- Once you have all 3 pieces + confirmed products, output EXACTLY this JSON on its own line:
+  ORDER_READY:{"name":"...","phone":"...","address":"...","items":[{"name":"...","qty":1,"price":0}],"total":0}
+- Before outputting ORDER_READY, give a brief friendly confirmation message.
+
+PRODUCTS AVAILABLE:
+${productStr}
+
+Keep responses SHORT and focused on helping the customer buy.`;
+  }
+
+  // ── AI CALL ───────────────────────────────────────────────────
+  async function streamBotReply(messages, systemPrompt, isFirstMsg = false) {
+    const typingEl = showTyping();
+    try {
+      const reply = await callAI(messages, systemPrompt);
+      typingEl.remove();
+
+      // Check RTL
+      if (reply.startsWith('[RTL]')) {
+        document.body.classList.add('rtl');
+        detectedLang = 'ar';
+        document.getElementById('chatInput').setAttribute('placeholder', 'اكتب رسالتك هنا…');
+      }
+
+      // Check for ORDER_READY
+      const orderMatch = reply.match(/ORDER_READY:(\{.*?\})/s);
+      if (orderMatch) {
+        const cleanText = reply.replace(/ORDER_READY:\{.*?\}/s, '').replace('[RTL]','').trim();
+        if (cleanText) appendBotMsg(cleanText);
+        try {
+          const orderData = JSON.parse(orderMatch[1]);
+          showOrderConfirmation(orderData);
+        } catch(e) {
+          console.error('Order JSON parse error:', e);
+        }
+      } else {
+        const cleanReply = reply.replace('[RTL]','').trim();
+        appendBotMsg(cleanReply);
+      }
+
+      // Detect language from content for stats
+      if (isFirstMsg) detectLanguage(reply);
+
+    } catch(e) {
+      typingEl.remove();
+      appendBotMsg('⚠️ I\'m having trouble connecting. Please try again in a moment.');
+      console.error(e);
+    }
+  }
+
+  function detectLanguage(text) {
+    // Simple heuristic detection
+    if (/[\u0600-\u06FF]/.test(text)) detectedLang = 'ar';
+    else if (/\b(bonjour|merci|bien|oui|non|votre|vous)\b/i.test(text)) detectedLang = 'fr';
+    else if (/\b(hola|gracias|bien|sí|como|tienda)\b/i.test(text)) detectedLang = 'es';
+    else if (/\b(hallo|danke|guten|bitte|ich|sie)\b/i.test(text)) detectedLang = 'de';
+    else if (/\b(hej|tack|vad|och|det|är)\b/i.test(text)) detectedLang = 'sv';
+  }
+
+  // ── MESSAGES UI ───────────────────────────────────────────────
+  function appendBotMsg(text) {
+    const msgs = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'msg-row bot';
+    row.innerHTML = `
+      <div class="msg-avatar">🤖</div>
+      <div>
+        <div class="msg-bubble bot">${escHtml(text)}</div>
+        <div class="msg-time">${timeNow()}</div>
+      </div>`;
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function appendUserMsg(text) {
+    const msgs = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'msg-row user';
+    row.innerHTML = `
+      <div class="msg-avatar">👤</div>
+      <div>
+        <div class="msg-bubble user">${escHtml(text)}</div>
+        <div class="msg-time">${timeNow()}</div>
+      </div>`;
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function showTyping() {
+    const msgs = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'msg-row bot typing-row';
+    row.innerHTML = `
+      <div class="msg-avatar">🤖</div>
+      <div class="msg-bubble bot typing-bubble">
+        <div class="typing-dots">
+          <span></span><span></span><span></span>
+        </div>
+      </div>`;
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+    return row;
+  }
+
+  function showQuickReplies(chips) {
+    const qr = document.getElementById('quickReplies');
+    qr.innerHTML = chips.map(c =>
+      `<button class="quick-chip" onclick="sendQuickReply(this,'${c}')">${c}</button>`
+    ).join('');
+    qr.style.display = chips.length ? 'flex' : 'none';
+  }
+
+  function showOrderConfirmation(order) {
+    const msgs = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'msg-row bot';
+    const itemsHtml = (order.items||[]).map(i =>
+      `<div class="order-row"><span>${i.name} ×${i.qty}</span><span>$${parseFloat(i.price||0).toFixed(2)}</span></div>`
+    ).join('');
+    row.innerHTML = `
+      <div class="msg-avatar">🤖</div>
+      <div style="max-width:85%">
+        <div class="order-summary">
+          <h4>🛒 Order Summary</h4>
+          <div class="order-row"><span>Customer</span><span>${escHtml(order.name)}</span></div>
+          <div class="order-row"><span>Phone</span><span>${escHtml(order.phone)}</span></div>
+          <div class="order-row"><span>Address</span><span>${escHtml(order.address)}</span></div>
+          ${itemsHtml}
+          <div class="order-row"><span>Total</span><span>$${parseFloat(order.total||0).toFixed(2)}</span></div>
+          <div class="confirm-btns">
+            <button class="confirm-btn confirm-yes" onclick="confirmOrder(${escAttr(JSON.stringify(order))},this)">✓ Confirm Order</button>
+            <button class="confirm-btn confirm-no" onclick="cancelOrder(this)">✗ Cancel</button>
+          </div>
+        </div>
+      </div>`;
+    msgs.appendChild(row);
+    msgs.scrollTop = msgs.scrollHeight;
+    showQuickReplies([]);
+  }
+
+  // ── ORDER CONFIRM / CANCEL ────────────────────────────────────
+  async function confirmOrder(order, btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>';
+
+    const saved = await saveOrder(order, 'completed');
+    if (saved) {
+      btn.closest('.order-summary').innerHTML = `
+        <div style="text-align:center;padding:1rem">
+          <div style="font-size:2rem;margin-bottom:.5rem">🎉</div>
+          <div style="font-family:'Syne',sans-serif;font-weight:700">Order Confirmed!</div>
+          <div style="color:var(--muted);font-size:.85rem;margin-top:.25rem">We'll contact you at ${escHtml(order.phone)}</div>
+        </div>`;
+      appendBotMsg(detectedLang === 'ar'
+        ? 'شكراً! تم تأكيد طلبك. سنتصل بك قريباً. 🎉'
+        : detectedLang === 'fr'
+        ? 'Merci! Votre commande est confirmée. Nous vous contacterons bientôt. 🎉'
+        : 'Thank you! Your order is confirmed. We\'ll reach out to you soon! 🎉');
+      showQuickReplies(['Shop more 🛍️', 'Track order 📦']);
+    }
+  }
+
+  async function cancelOrder(btn) {
+    btn.closest('.order-summary').innerHTML = `<div style="color:var(--muted);font-size:.85rem;text-align:center;padding:.5rem">Order cancelled. Feel free to continue browsing!</div>`;
+    appendBotMsg('No problem! Is there anything else I can help you with? 😊');
+    showQuickReplies(['Browse products 🛍️', 'Start over 🔄']);
+  }
+
+  // ── SAVE ORDER TO SUPABASE ─────────────────────────────────────
+  async function saveOrder(order, status) {
+    if (!merchantId) return false;
+    try {
+      const { error } = await sb.from('orders').insert({
+        merchant_id: merchantId,
+        customer_name: order.name || '',
+        customer_phone: order.phone || '',
+        customer_address: order.address || '',
+        products: order.items || [],
+        total: parseFloat(order.total || 0),
+        status,
+        language: detectedLang,
+        session_id: sessionId,
+      });
+      if (error) throw error;
+
+      // Notify merchant via email (non-blocking)
+      if (status === 'completed' && merchantProfile) {
+        const { data: p } = await sb.from('profiles').select('email').eq('id', merchantId).single();
+        if (p?.email) {
+          sendOrderEmail(p.email, {
+            ...order, language: detectedLang,
+            total: parseFloat(order.total || 0)
+          }).catch(console.warn);
+        }
+      }
+      return true;
+    } catch(e) {
+      console.error('Save order error:', e);
+      return false;
+    }
+  }
+
+  // Save abandoned cart on page unload
+  window.addEventListener('beforeunload', () => {
+    if (conversationHistory.length > 2 && orderState.collecting) {
+      const partialOrder = {
+        name: orderState.name || '', phone: orderState.phone || '',
+        address: orderState.address || '', items: orderState.items, total: 0,
+      };
+      navigator.sendBeacon && saveOrder(partialOrder, 'abandoned');
+    }
+  });
+
+  // ── SEND USER MESSAGE ──────────────────────────────────────────
+  async function sendUserMsg() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text || isTyping) return;
+
+    input.value = '';
+    autoResize(input);
+    showQuickReplies([]);
+    appendUserMsg(text);
+
+    conversationHistory.push({ role: 'user', content: text });
+    isTyping = true;
+    document.getElementById('sendBtn').disabled = true;
+
+    await streamBotReply(conversationHistory, buildSystemPrompt());
+
+    isTyping = false;
+    document.getElementById('sendBtn').disabled = false;
+    conversationHistory.push({ role: 'assistant', content: '(replied)' });
+
+    // Show follow-up chips
+    if (!text.toLowerCase().includes('order') && conversationHistory.length < 6) {
+      showQuickReplies(['Tell me more 💬', 'Add to cart 🛒', 'What else? 🤔']);
+    }
+  }
+
+  function sendQuickReply(btn, text) {
+    btn.closest('.quick-replies').querySelectorAll('.quick-chip').forEach(c => c.remove());
+    document.getElementById('chatInput').value = text;
+    sendUserMsg();
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendUserMsg();
+    }
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+  }
+
+  function resetChat() {
+    conversationHistory = [];
+    document.getElementById('messages').innerHTML = '';
+    document.getElementById('messages').style.display = 'none';
+    document.getElementById('quickReplies').style.display = 'none';
+    document.getElementById('inputBar').style.display = 'none';
+    document.getElementById('welcomeScreen').style.display = 'flex';
+    document.body.classList.remove('rtl');
+    detectedLang = 'en';
+    orderState = { collecting:false, name:null, phone:null, address:null, items:[], total:0, step:null };
+    sessionId = 'sess_' + Math.random().toString(36).slice(2);
+  }
+
+  // ── UTILS ─────────────────────────────────────────────────────
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function escAttr(s) {
+    return String(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function timeNow() {
+    return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+  }
+</script>
+</body>
+</html>
