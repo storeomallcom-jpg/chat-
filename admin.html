@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin Panel — B-Chat Global</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#040812;--navy-800:#080f1f;--navy-700:#0d1930;
+  --glass:rgba(255,255,255,.04);--glass-b:rgba(255,255,255,.08);
+  --accent:#3B82F6;--accent-g:rgba(59,130,246,.3);--accent-2:#06B6D4;
+  --gold:#F59E0B;--success:#10B981;--danger:#EF4444;
+  --text:#F0F4FF;--muted:#8899BB;--dim:#4A5A7A;
+  --radius:14px;--radius-sm:9px;
+}
+body{background:var(--navy);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+body::before{
+  content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse at 20% 20%, rgba(59,130,246,.08) 0%, transparent 60%),
+             radial-gradient(ellipse at 80% 80%, rgba(6,182,212,.06) 0%, transparent 60%);
+  pointer-events:none;
+}
+/* ── LOGIN GATE ────── */
+#loginGate{
+  position:fixed;inset:0;z-index:999;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--navy);padding:2rem;
+}
+.login-box{
+  width:100%;max-width:400px;text-align:center;
+  background:var(--navy-700);border:1px solid var(--glass-b);
+  border-radius:var(--radius);padding:2.5rem;
+}
+.login-box .logo{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;
+  background:linear-gradient(135deg,#fff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:.5rem;
+}
+.login-box h2{font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:700;margin-bottom:.25rem}
+.login-box p{color:var(--muted);font-size:.88rem;margin-bottom:2rem}
+.adm-lock-icon{font-size:2.5rem;margin-bottom:1rem}
+.pw-input{
+  width:100%;padding:.8rem 1rem;text-align:center;
+  background:rgba(255,255,255,.06);border:1px solid var(--glass-b);
+  border-radius:var(--radius-sm);color:var(--text);font-size:1rem;
+  font-family:'DM Sans',sans-serif;outline:none;margin-bottom:.75rem;letter-spacing:.1em;
+  transition:.2s;
+}
+.pw-input:focus{border-color:var(--accent)}
+.pw-error{color:var(--danger);font-size:.85rem;margin-bottom:.75rem;display:none}
+.pw-error.show{display:block}
+/* ── MAIN ────── */
+#adminPanel{display:none}
+header{
+  background:var(--navy-800);border-bottom:1px solid var(--glass-b);
+  padding:1.25rem 2rem;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:40;
+}
+.hdr-logo{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;
+  background:linear-gradient(135deg,#fff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hdr-badge{
+  padding:.3rem .75rem;border-radius:50px;
+  background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.25);
+  color:var(--danger);font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+}
+.btn-logout{
+  padding:.5rem 1rem;background:transparent;border:1px solid var(--glass-b);
+  color:var(--muted);border-radius:50px;cursor:pointer;font-size:.85rem;
+  font-family:'Syne',sans-serif;font-weight:600;transition:.2s;
+}
+.btn-logout:hover{border-color:var(--danger);color:var(--danger)}
+.container{max-width:1200px;margin:0 auto;padding:2rem}
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:2rem}
+.stat-card{
+  background:var(--glass);border:1px solid var(--glass-b);
+  border-radius:var(--radius);padding:1.5rem;
+}
+.stat-label{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.4rem}
+.stat-value{font-family:'Syne',sans-serif;font-weight:800;font-size:2rem}
+.stat-sub{font-size:.8rem;color:var(--dim);margin-top:.2rem}
+/* CARDS */
+.card{background:var(--glass);border:1px solid var(--glass-b);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem}
+.card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;margin-bottom:1.25rem;display:flex;align-items:center;gap:.5rem}
+/* FORM */
+.gen-row{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end}
+.form-group{flex:1;min-width:160px}
+.form-group label{display:block;font-size:.82rem;font-weight:600;color:var(--muted);margin-bottom:.4rem;letter-spacing:.04em}
+.form-group input,.form-group select{
+  width:100%;padding:.7rem 1rem;
+  background:rgba(255,255,255,.05);border:1px solid var(--glass-b);
+  border-radius:var(--radius-sm);color:var(--text);font-size:.9rem;
+  font-family:'DM Sans',sans-serif;outline:none;transition:.2s;
+}
+.form-group input:focus{border-color:var(--accent);background:rgba(59,130,246,.05)}
+.btn{
+  display:inline-flex;align-items:center;gap:.4rem;
+  padding:.7rem 1.6rem;border-radius:50px;
+  font-family:'Syne',sans-serif;font-weight:600;font-size:.9rem;
+  cursor:pointer;transition:.2s;border:none;
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;box-shadow:0 4px 15px var(--accent-g)}
+.btn-primary:hover{transform:translateY(-1px)}
+.btn-danger{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid rgba(239,68,68,.2)}
+.btn-danger:hover{background:rgba(239,68,68,.2)}
+.btn-sm{padding:.4rem .9rem;font-size:.8rem}
+/* TABLE */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+thead tr{border-bottom:2px solid var(--glass-b)}
+th{padding:.75rem 1rem;text-align:left;font-family:'Syne',sans-serif;font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td{padding:.8rem 1rem;border-bottom:1px solid rgba(255,255,255,.04)}
+tr:hover td{background:rgba(255,255,255,.02)}
+.key-cell{font-family:monospace;letter-spacing:.1em;font-size:.9rem;color:#93C5FD}
+.badge{display:inline-flex;align-items:center;padding:.2rem .65rem;border-radius:50px;font-size:.73rem;font-weight:600}
+.badge-used{background:rgba(16,185,129,.1);color:var(--success);border:1px solid rgba(16,185,129,.2)}
+.badge-new{background:rgba(59,130,246,.1);color:#93C5FD;border:1px solid rgba(59,130,246,.2)}
+/* EXPORT */
+.export-area{
+  background:rgba(0,0,0,.3);border:1px solid var(--glass-b);border-radius:var(--radius-sm);
+  padding:1rem;font-family:monospace;font-size:.82rem;color:#93C5FD;
+  max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;
+  margin-top:1rem;display:none;
+}
+.export-area.show{display:block}
+/* SEARCH */
+.search-row{display:flex;gap:.75rem;align-items:center;margin-bottom:1rem;flex-wrap:wrap}
+.search-input{
+  flex:1;min-width:200px;padding:.6rem 1rem;
+  background:rgba(255,255,255,.05);border:1px solid var(--glass-b);
+  border-radius:50px;color:var(--text);font-size:.88rem;
+  font-family:'DM Sans',sans-serif;outline:none;transition:.2s;
+}
+.search-input:focus{border-color:var(--accent)}
+.filter-row{display:flex;gap:.5rem}
+.filter-btn{
+  padding:.4rem .9rem;border-radius:50px;font-size:.8rem;font-weight:600;
+  font-family:'Syne',sans-serif;cursor:pointer;transition:.2s;
+  background:transparent;border:1px solid var(--glass-b);color:var(--muted);
+}
+.filter-btn.active{background:rgba(59,130,246,.15);color:var(--accent);border-color:rgba(59,130,246,.3)}
+/* SPINNER */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ── ADMIN LOGIN GATE ──────────────────────── -->
+<div id="loginGate">
+  <div class="login-box">
+    <div class="adm-lock-icon">🛡️</div>
+    <div class="logo">B‑Chat Global</div>
+    <h2>Admin Access</h2>
+    <p>This page is restricted. Enter the admin password to continue.</p>
+    <div class="pw-error" id="pwError">Incorrect password. Try again.</div>
+    <input type="password" class="pw-input" id="pwInput" placeholder="Admin password" onkeyup="if(event.key==='Enter')checkPw()"/>
+    <button class="btn btn-primary" style="width:100%" onclick="checkPw()">Access Admin Panel →</button>
+  </div>
+</div>
+
+<!-- ── ADMIN PANEL ───────────────────────────── -->
+<div id="adminPanel">
+  <header>
+    <div class="hdr-logo">B‑Chat Admin</div>
+    <div style="display:flex;align-items:center;gap:1rem">
+      <div class="hdr-badge">🔴 ADMIN ONLY</div>
+      <button class="btn-logout" onclick="adminLogout()">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- STATS -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Keys</div>
+        <div class="stat-value" id="statTotal">—</div>
+        <div class="stat-sub">Generated all time</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Keys Used</div>
+        <div class="stat-value" id="statUsed">—</div>
+        <div class="stat-sub">Activated by merchants</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Keys Available</div>
+        <div class="stat-value" id="statAvail">—</div>
+        <div class="stat-sub">Ready to sell</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Revenue (Keys)</div>
+        <div class="stat-value" id="statRevenue">—</div>
+        <div class="stat-sub">At $${CONFIG.KEY_PRICE_DISTRIBUTOR} distributor price</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Distributor Revenue</div>
+        <div class="stat-value" id="statDistrib">—</div>
+        <div class="stat-sub">At $${CONFIG.KEY_PRICE_MERCHANT} merchant price</div>
+      </div>
+    </div>
+
+    <!-- GENERATE KEYS -->
+    <div class="card">
+      <div class="card-title">⚡ Generate License Keys</div>
+      <p style="color:var(--muted);font-size:.88rem;margin-bottom:1.25rem">
+        Each key gives a merchant 30 days of access. Sell to distributors at $${CONFIG.KEY_PRICE_DISTRIBUTOR} (they resell at $${CONFIG.KEY_PRICE_MERCHANT}).
+      </p>
+      <div class="gen-row">
+        <div class="form-group">
+          <label>Number of Keys</label>
+          <input type="number" id="genQty" value="10" min="1" max="500" placeholder="10"/>
+        </div>
+        <div class="form-group">
+          <label>Batch Label</label>
+          <input type="text" id="genLabel" placeholder="e.g. Distributor-A-March" value="Batch-2026"/>
+        </div>
+        <div style="padding-bottom:.05rem">
+          <button class="btn btn-primary" onclick="generateKeys()" id="genBtn">
+            ⚡ Generate Keys
+          </button>
+        </div>
+      </div>
+      <div class="export-area" id="exportArea"></div>
+      <div style="display:flex;gap:.75rem;margin-top:.75rem" id="exportActions" style="display:none">
+        <button class="btn btn-sm" style="background:var(--glass);border:1px solid var(--glass-b);color:var(--muted)" onclick="copyExport()">📋 Copy All Keys</button>
+        <button class="btn btn-sm" style="background:var(--glass);border:1px solid var(--glass-b);color:var(--muted)" onclick="downloadCSV()">⬇️ Download CSV</button>
+      </div>
+    </div>
+
+    <!-- KEY MANAGEMENT TABLE -->
+    <div class="card">
+      <div class="card-title">🗝️ License Key Registry</div>
+      <div class="search-row">
+        <input class="search-input" id="searchInput" placeholder="Search keys or batch…" oninput="filterKeys()"/>
+        <div class="filter-row">
+          <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">All</button>
+          <button class="filter-btn" data-filter="new" onclick="setFilter('new',this)">Available</button>
+          <button class="filter-btn" data-filter="used" onclick="setFilter('used',this)">Used</button>
+        </div>
+        <button class="btn btn-sm" style="background:var(--glass);border:1px solid var(--glass-b);color:var(--muted)" onclick="loadKeys()">↺ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Key</th>
+              <th>Status</th>
+              <th>Batch</th>
+              <th>Used By</th>
+              <th>Activated</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody id="keysTbody">
+            <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="pagination" style="display:flex;gap:.5rem;margin-top:1rem;flex-wrap:wrap"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  initSupabase();
+  const sb = supabase;
+  let allKeys = [];
+  let filteredKeys = [];
+  let currentFilter = 'all';
+  let currentPage = 1;
+  const PAGE_SIZE = 50;
+  let lastGenerated = [];
+
+  // ── AUTH GATE ─────────────────────────────────────────────────
+  function checkPw() {
+    const pw = document.getElementById('pwInput').value;
+    if (pw === CONFIG.ADMIN_PASSWORD) {
+      document.getElementById('loginGate').style.display = 'none';
+      document.getElementById('adminPanel').style.display = 'block';
+      loadKeys();
+    } else {
+      document.getElementById('pwError').classList.add('show');
+      document.getElementById('pwInput').value = '';
+    }
+  }
+  function adminLogout() {
+    document.getElementById('loginGate').style.display = 'flex';
+    document.getElementById('adminPanel').style.display = 'none';
+    document.getElementById('pwInput').value = '';
+  }
+
+  // ── LOAD KEYS ─────────────────────────────────────────────────
+  async function loadKeys() {
+    document.getElementById('keysTbody').innerHTML =
+      `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem"><span class="spinner"></span> Loading…</td></tr>`;
+
+    const { data, error } = await sb.from('license_keys').select('*').order('created_at', { ascending: false });
+    if (error || !data) {
+      document.getElementById('keysTbody').innerHTML =
+        `<tr><td colspan="7" style="text-align:center;color:var(--danger);padding:2rem">Error: ${error?.message || 'Could not load keys'}</td></tr>`;
+      return;
+    }
+
+    allKeys = data;
+    updateStats();
+    filterKeys();
+  }
+
+  function updateStats() {
+    const used = allKeys.filter(k => k.is_used).length;
+    const avail = allKeys.filter(k => !k.is_used).length;
+    document.getElementById('statTotal').textContent = allKeys.length;
+    document.getElementById('statUsed').textContent = used;
+    document.getElementById('statAvail').textContent = avail;
+    document.getElementById('statRevenue').textContent = '$' + (used * CONFIG.KEY_PRICE_DISTRIBUTOR).toFixed(2);
+    document.getElementById('statDistrib').textContent = '$' + (used * CONFIG.KEY_PRICE_MERCHANT).toFixed(2);
+  }
+
+  function setFilter(f, btn) {
+    currentFilter = f;
+    currentPage = 1;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterKeys();
+  }
+
+  function filterKeys() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    filteredKeys = allKeys.filter(k => {
+      const matchFilter = currentFilter === 'all' || (currentFilter === 'used' ? k.is_used : !k.is_used);
+      const matchSearch = !q || k.key_string.toLowerCase().includes(q) || (k.batch_label||'').toLowerCase().includes(q);
+      return matchFilter && matchSearch;
+    });
+    renderTable();
+  }
+
+  function renderTable() {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const page = filteredKeys.slice(start, start + PAGE_SIZE);
+    const tbody = document.getElementById('keysTbody');
+
+    if (!page.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">No keys found.</td></tr>`;
+      document.getElementById('pagination').innerHTML = '';
+      return;
+    }
+
+    tbody.innerHTML = page.map((k, i) => `
+      <tr>
+        <td style="color:var(--dim)">${start + i + 1}</td>
+        <td class="key-cell">${k.key_string}</td>
+        <td><span class="badge ${k.is_used ? 'badge-used' : 'badge-new'}">${k.is_used ? '✓ Used' : '● Available'}</span></td>
+        <td style="color:var(--muted)">${k.batch_label || '—'}</td>
+        <td style="color:var(--muted);font-size:.8rem;max-width:120px;overflow:hidden;text-overflow:ellipsis">${k.used_by || '—'}</td>
+        <td style="color:var(--muted)">${k.used_at ? fmtDate(k.used_at) : '—'}</td>
+        <td style="color:var(--dim)">${fmtDate(k.created_at)}</td>
+      </tr>`).join('');
+
+    // Pagination
+    const totalPages = Math.ceil(filteredKeys.length / PAGE_SIZE);
+    const pag = document.getElementById('pagination');
+    if (totalPages <= 1) { pag.innerHTML = ''; return; }
+    pag.innerHTML = '';
+    for (let p = 1; p <= totalPages; p++) {
+      const btn = document.createElement('button');
+      btn.textContent = p;
+      btn.className = `filter-btn ${p === currentPage ? 'active' : ''}`;
+      btn.onclick = () => { currentPage = p; renderTable(); };
+      pag.appendChild(btn);
+    }
+  }
+
+  function fmtDate(d) {
+    return new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+  }
+
+  // ── GENERATE KEYS ─────────────────────────────────────────────
+  async function generateKeys() {
+    const qty = parseInt(document.getElementById('genQty').value) || 10;
+    const label = document.getElementById('genLabel').value.trim() || 'General';
+    if (qty < 1 || qty > 500) return alert('Quantity must be between 1 and 500.');
+
+    const btn = document.getElementById('genBtn');
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span> Generating ${qty} keys…`;
+
+    const { data, error } = await sb.rpc('bulk_create_keys', { qty, label });
+    btn.disabled = false;
+    btn.innerHTML = '⚡ Generate Keys';
+
+    if (error) return alert('Error: ' + error.message);
+
+    lastGenerated = data || [];
+    const exportArea = document.getElementById('exportArea');
+    exportArea.textContent = lastGenerated.map(k => k.key_string).join('\n');
+    exportArea.classList.add('show');
+    document.getElementById('exportActions').style.display = 'flex';
+
+    await loadKeys();
+  }
+
+  function copyExport() {
+    navigator.clipboard.writeText(lastGenerated.map(k => k.key_string).join('\n'));
+    alert(`✅ ${lastGenerated.length} keys copied to clipboard!`);
+  }
+
+  function downloadCSV() {
+    const csv = 'Key,Batch,Created\n' + lastGenerated.map(k =>
+      `${k.key_string},${k.batch_label},${k.created_at}`
+    ).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = `bchat-keys-${Date.now()}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
+</script>
+</body>
+</html>
