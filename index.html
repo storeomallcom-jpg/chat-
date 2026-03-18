@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>B-Chat Global — AI Sales Engine for Merchants</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy-900:#040812;
+  --navy-800:#080f1f;
+  --navy-700:#0d1930;
+  --navy-600:#122040;
+  --glass-bg:rgba(255,255,255,0.04);
+  --glass-border:rgba(255,255,255,0.09);
+  --glass-hover:rgba(255,255,255,0.07);
+  --accent:#3B82F6;
+  --accent-glow:rgba(59,130,246,0.35);
+  --accent-2:#06B6D4;
+  --gold:#F59E0B;
+  --text-primary:#F0F4FF;
+  --text-muted:#8899BB;
+  --text-dim:#4A5A7A;
+  --success:#10B981;
+  --radius:16px;
+  --radius-sm:10px;
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--navy-900);
+  color:var(--text-primary);
+  font-family:'DM Sans',sans-serif;
+  line-height:1.6;
+  overflow-x:hidden;
+}
+/* NOISE OVERLAY */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0;opacity:.4;
+}
+/* AMBIENT BLOBS */
+.blob{position:fixed;border-radius:50%;filter:blur(120px);pointer-events:none;z-index:0}
+.blob-1{width:600px;height:600px;top:-200px;left:-200px;background:rgba(59,130,246,.12)}
+.blob-2{width:500px;height:500px;bottom:-150px;right:-150px;background:rgba(6,182,212,.1)}
+.blob-3{width:300px;height:300px;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(59,130,246,.06)}
+
+/* NAV */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:1.2rem 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(4,8,18,.7);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--glass-border);
+}
+.nav-logo{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;
+  background:linear-gradient(135deg,#fff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  letter-spacing:-0.02em;
+}
+.nav-logo span{color:var(--accent);-webkit-text-fill-color:var(--accent)}
+.nav-actions{display:flex;gap:.75rem;align-items:center}
+.btn{
+  display:inline-flex;align-items:center;gap:.4rem;
+  padding:.55rem 1.3rem;border-radius:50px;
+  font-family:'Syne',sans-serif;font-weight:600;font-size:.9rem;
+  cursor:pointer;transition:all .2s ease;border:none;text-decoration:none;
+}
+.btn-ghost{
+  background:transparent;color:var(--text-muted);
+  border:1px solid var(--glass-border);
+}
+.btn-ghost:hover{background:var(--glass-bg);color:var(--text-primary);border-color:var(--accent)}
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  color:#fff;box-shadow:0 4px 20px var(--accent-glow);
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 28px var(--accent-glow)}
+.btn-lg{padding:.8rem 2rem;font-size:1rem}
+
+/* HERO */
+.hero{
+  min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;padding:8rem 2rem 4rem;
+  position:relative;z-index:1;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.4rem 1rem;border-radius:50px;
+  background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.25);
+  font-size:.8rem;font-weight:600;color:var(--accent);
+  margin-bottom:2rem;letter-spacing:.06em;text-transform:uppercase;
+}
+.hero-badge::before{content:'●';font-size:.5rem;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.hero h1{
+  font-family:'Syne',sans-serif;font-weight:800;
+  font-size:clamp(2.8rem,7vw,5.5rem);line-height:1.08;
+  letter-spacing:-0.03em;margin-bottom:1.5rem;
+  max-width:900px;
+}
+.hero h1 .gradient-text{
+  background:linear-gradient(135deg,#fff 20%,var(--accent),var(--accent-2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero p{
+  font-size:clamp(1rem,2.5vw,1.2rem);color:var(--text-muted);
+  max-width:580px;margin:0 auto 2.5rem;font-weight:300;
+}
+.hero-cta{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-bottom:3rem}
+.hero-stats{
+  display:flex;gap:3rem;justify-content:center;flex-wrap:wrap;
+  padding:1.5rem 2rem;
+  background:var(--glass-bg);border:1px solid var(--glass-border);
+  border-radius:var(--radius);backdrop-filter:blur(10px);
+}
+.stat-item{text-align:center}
+.stat-number{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.8rem;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.stat-label{font-size:.8rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;margin-top:.1rem}
+
+/* FEATURES */
+section{position:relative;z-index:1;padding:6rem 2rem;max-width:1200px;margin:0 auto}
+.section-label{
+  font-family:'Syne',sans-serif;font-size:.8rem;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:1rem;
+}
+.section-title{
+  font-family:'Syne',sans-serif;font-weight:800;
+  font-size:clamp(2rem,4vw,3rem);letter-spacing:-0.02em;
+  margin-bottom:1rem;
+}
+.section-sub{color:var(--text-muted);max-width:500px;font-size:1.05rem}
+.features-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:1.5rem;margin-top:3.5rem;
+}
+.feature-card{
+  padding:2rem;border-radius:var(--radius);
+  background:var(--glass-bg);border:1px solid var(--glass-border);
+  transition:all .3s ease;position:relative;overflow:hidden;
+}
+.feature-card::before{
+  content:'';position:absolute;inset:0;border-radius:var(--radius);
+  background:linear-gradient(135deg,rgba(59,130,246,.05),transparent);
+  opacity:0;transition:.3s;
+}
+.feature-card:hover{border-color:rgba(59,130,246,.3);transform:translateY(-3px)}
+.feature-card:hover::before{opacity:1}
+.feat-icon{
+  width:48px;height:48px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;margin-bottom:1.2rem;
+  background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(6,182,212,.1));
+  border:1px solid rgba(59,130,246,.2);
+}
+.feat-title{
+  font-family:'Syne',sans-serif;font-weight:700;font-size:1.05rem;
+  margin-bottom:.5rem;
+}
+.feat-desc{color:var(--text-muted);font-size:.92rem;line-height:1.6}
+
+/* LANGUAGES */
+.lang-flags{
+  display:flex;flex-wrap:wrap;gap:.75rem;margin-top:3rem;
+}
+.lang-pill{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.5rem 1rem;border-radius:50px;
+  background:var(--glass-bg);border:1px solid var(--glass-border);
+  font-size:.9rem;font-weight:500;transition:.2s;
+}
+.lang-pill:hover{border-color:var(--accent);background:rgba(59,130,246,.08)}
+
+/* PRICING */
+.pricing-card{
+  max-width:480px;margin:3rem auto 0;
+  padding:3rem;border-radius:var(--radius);
+  background:var(--glass-bg);border:1px solid var(--glass-border);
+  text-align:center;position:relative;overflow:hidden;
+}
+.pricing-card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(59,130,246,.06),rgba(6,182,212,.04));
+}
+.price-badge{
+  display:inline-block;padding:.3rem .9rem;border-radius:50px;
+  background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);
+  color:var(--gold);font-size:.8rem;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;margin-bottom:1.5rem;
+}
+.price-amount{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:3.5rem;
+  line-height:1;color:var(--text-primary);margin-bottom:.25rem;
+}
+.price-amount span{font-size:1.5rem;vertical-align:top;margin-top:.5rem;display:inline-block}
+.price-period{color:var(--text-muted);margin-bottom:2rem}
+.price-features{list-style:none;text-align:left;margin-bottom:2rem;display:flex;flex-direction:column;gap:.75rem}
+.price-features li{
+  display:flex;align-items:center;gap:.75rem;
+  font-size:.95rem;color:var(--text-muted);
+}
+.price-features li::before{
+  content:'✓';color:var(--success);font-weight:700;
+  width:20px;height:20px;border-radius:50%;
+  background:rgba(16,185,129,.1);display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;font-size:.75rem;
+}
+.trial-note{
+  font-size:.85rem;color:var(--text-dim);margin-top:1rem;
+  padding:.75rem;border-radius:var(--radius-sm);
+  background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.15);
+  color:var(--success);
+}
+
+/* FOOTER */
+footer{
+  position:relative;z-index:1;text-align:center;
+  padding:3rem 2rem;border-top:1px solid var(--glass-border);
+  color:var(--text-dim);font-size:.9rem;
+}
+footer .footer-logo{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;
+  background:linear-gradient(135deg,#fff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:.5rem;
+}
+
+/* ── MODAL ─────────────────────────────────────── */
+.modal-overlay{
+  position:fixed;inset:0;z-index:1000;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(4,8,18,.8);backdrop-filter:blur(8px);
+  padding:1rem;
+}
+.modal-overlay.active{display:flex}
+.modal{
+  width:100%;max-width:420px;
+  background:var(--navy-700);border:1px solid var(--glass-border);
+  border-radius:var(--radius);padding:2.5rem;
+  position:relative;
+  animation:slideUp .3s ease;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.modal-close{
+  position:absolute;top:1rem;right:1rem;
+  width:32px;height:32px;border-radius:50%;
+  background:var(--glass-bg);border:1px solid var(--glass-border);
+  color:var(--text-muted);font-size:1.1rem;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:.2s;
+}
+.modal-close:hover{background:var(--glass-hover);color:var(--text-primary)}
+.modal-logo{
+  font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;
+  background:linear-gradient(135deg,#fff,var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:.25rem;
+}
+.modal h2{font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:700;margin-bottom:.25rem}
+.modal p{color:var(--text-muted);font-size:.9rem;margin-bottom:2rem}
+
+/* Tabs inside modal */
+.auth-tabs{display:flex;background:var(--glass-bg);border-radius:10px;padding:.25rem;margin-bottom:1.5rem;border:1px solid var(--glass-border)}
+.auth-tab{
+  flex:1;padding:.5rem;text-align:center;border-radius:8px;
+  font-family:'Syne',sans-serif;font-weight:600;font-size:.9rem;
+  cursor:pointer;transition:.2s;color:var(--text-muted);
+}
+.auth-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+
+/* Form */
+.form-group{margin-bottom:1.2rem}
+.form-group label{display:block;font-size:.83rem;font-weight:600;color:var(--text-muted);margin-bottom:.4rem;letter-spacing:.04em}
+.form-group input{
+  width:100%;padding:.75rem 1rem;
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--glass-border);border-radius:var(--radius-sm);
+  color:var(--text-primary);font-size:.95rem;font-family:'DM Sans',sans-serif;
+  transition:.2s;outline:none;
+}
+.form-group input:focus{border-color:var(--accent);background:rgba(59,130,246,.06)}
+.form-group input::placeholder{color:var(--text-dim)}
+.auth-submit{width:100%;margin-top:.5rem}
+.auth-error{
+  color:#F87171;font-size:.85rem;text-align:center;
+  padding:.6rem;background:rgba(248,113,113,.08);
+  border:1px solid rgba(248,113,113,.2);border-radius:var(--radius-sm);
+  margin-bottom:1rem;display:none;
+}
+.auth-error.show{display:block}
+.auth-success{
+  color:var(--success);font-size:.85rem;text-align:center;
+  padding:.6rem;background:rgba(16,185,129,.08);
+  border:1px solid rgba(16,185,129,.2);border-radius:var(--radius-sm);
+  margin-bottom:1rem;display:none;
+}
+.auth-success.show{display:block}
+.spinner{
+  display:inline-block;width:18px;height:18px;
+  border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;
+  animation:spin .6s linear infinite;vertical-align:middle;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* SCROLL ANIMATIONS */
+.reveal{opacity:0;transform:translateY(30px);transition:all .6s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+@media(max-width:768px){
+  nav{padding:1rem}
+  .hero{padding:7rem 1.5rem 3rem}
+  .hero-stats{gap:2rem}
+  section{padding:4rem 1.5rem}
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">B‑Chat <span>Global</span></div>
+  <div class="nav-actions">
+    <button class="btn btn-ghost" onclick="openAuth('login')">Sign In</button>
+    <button class="btn btn-primary" onclick="openAuth('signup')">Start Free Trial</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">✦ Now Live — AI Sales Engine</div>
+  <h1>The <span class="gradient-text">AI Brain</span><br/>Your Store Was Missing</h1>
+  <p>Deploy a multilingual AI sales agent in minutes. Close deals in 6 languages, capture leads, and watch your revenue grow — 24/7.</p>
+  <div class="hero-cta">
+    <button class="btn btn-primary btn-lg" onclick="openAuth('signup')">Start 7-Day Free Trial →</button>
+    <a href="#features" class="btn btn-ghost btn-lg">See How It Works</a>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-item">
+      <div class="stat-number">6</div>
+      <div class="stat-label">Languages</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">24/7</div>
+      <div class="stat-label">Active</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">$10</div>
+      <div class="stat-label">Per Month</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">7</div>
+      <div class="stat-label">Day Trial</div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features" class="reveal">
+  <div class="section-label">Features</div>
+  <div class="section-title">Everything a merchant needs</div>
+  <p class="section-sub">From first chat to confirmed order — the full sales loop, automated.</p>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feat-icon">🧠</div>
+      <div class="feat-title">AI Sales Brain</div>
+      <div class="feat-desc">Detects customer language and closes sales using natural conversation. Handles product questions, comparisons, and upsells.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">📦</div>
+      <div class="feat-title">Inventory Sync</div>
+      <div class="feat-desc">Connect your product catalog via JSON or CSV URL. The AI knows your inventory in real-time and recommends the right items.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">✅</div>
+      <div class="feat-title">Order Capture</div>
+      <div class="feat-desc">The AI collects customer name, phone, and address — then saves the confirmed order to your dashboard automatically.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">🔄</div>
+      <div class="feat-title">Abandoned Cart Recovery</div>
+      <div class="feat-desc">When a user starts browsing but doesn't complete an order, it's logged as a lead — so you never lose a potential customer.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">📊</div>
+      <div class="feat-title">Growth Dashboard</div>
+      <div class="feat-desc">Beautiful analytics showing revenue over time, sales by language, and conversion trends — all in one professional view.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">💡</div>
+      <div class="feat-title">AI Business Advisor</div>
+      <div class="feat-desc">Ask your AI advisor anything about your store's performance. Get personalized growth recommendations based on your real data.</div>
+    </div>
+  </div>
+</section>
+
+<!-- LANGUAGES -->
+<section class="reveal" style="padding-top:0">
+  <div class="section-label">Global Reach</div>
+  <div class="section-title">Sells in 6 languages</div>
+  <p class="section-sub">Including Arabic and Moroccan Darija — your AI adapts to every customer's dialect automatically.</p>
+  <div class="lang-flags">
+    <div class="lang-pill">🇺🇸 English</div>
+    <div class="lang-pill">🇲🇦 Arabic / Darija</div>
+    <div class="lang-pill">🇫🇷 French</div>
+    <div class="lang-pill">🇪🇸 Spanish</div>
+    <div class="lang-pill">🇩🇪 German</div>
+    <div class="lang-pill">🇸🇪 Swedish</div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="reveal" style="padding-top:0">
+  <div style="text-align:center">
+    <div class="section-label">Pricing</div>
+    <div class="section-title">One simple plan</div>
+    <p class="section-sub" style="margin:0 auto">No hidden fees. No tiers. Just results.</p>
+  </div>
+  <div class="pricing-card">
+    <div class="price-badge">⭐ Most Popular</div>
+    <div class="price-amount"><span>$</span>10</div>
+    <div class="price-period">per month · cancel anytime</div>
+    <ul class="price-features">
+      <li>Unlimited AI conversations</li>
+      <li>6 language support (incl. Darija)</li>
+      <li>Full order & lead capture</li>
+      <li>Growth analytics dashboard</li>
+      <li>AI Business Advisor</li>
+      <li>Inventory sync via URL</li>
+      <li>Email order notifications</li>
+      <li>Custom branding & bot name</li>
+    </ul>
+    <button class="btn btn-primary btn-lg" style="width:100%" onclick="openAuth('signup')">
+      Start 7-Day Free Trial
+    </button>
+    <div class="trial-note">🎁 No credit card required for trial. Activate with a license key to subscribe.</div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">B‑Chat Global</div>
+  <p>The AI Sales Engine for Modern Merchants</p>
+  <p style="margin-top:.5rem">© 2026 B-Chat Global. All rights reserved.</p>
+</footer>
+
+<!-- ── AUTH MODAL ─────────────────────────────────── -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeAuth()">✕</button>
+    <div class="modal-logo">B‑Chat Global</div>
+    <h2 id="authTitle">Welcome Back</h2>
+    <p id="authSubtitle">Sign in to your merchant dashboard</p>
+    <div class="auth-tabs">
+      <div class="auth-tab" id="tabLogin" onclick="switchTab('login')">Sign In</div>
+      <div class="auth-tab" id="tabSignup" onclick="switchTab('signup')">Create Account</div>
+    </div>
+    <div id="authError" class="auth-error"></div>
+    <div id="authSuccess" class="auth-success"></div>
+    <!-- Login Form -->
+    <div id="loginForm">
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="loginEmail" placeholder="you@example.com"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" onkeyup="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <button class="btn btn-primary auth-submit" onclick="doLogin()" id="loginBtn">Sign In</button>
+    </div>
+    <!-- Signup Form -->
+    <div id="signupForm" style="display:none">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="signupName" placeholder="Your name"/>
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="signupEmail" placeholder="you@example.com"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="signupPassword" placeholder="Min 8 characters" onkeyup="if(event.key==='Enter')doSignup()"/>
+      </div>
+      <button class="btn btn-primary auth-submit" onclick="doSignup()" id="signupBtn">Create Account — Free Trial</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  initSupabase();
+  const sb = supabase;
+
+  // Check if already logged in
+  (async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) window.location.href = 'dashboard.html';
+  })();
+
+  // Scroll reveal
+  const observer = new IntersectionObserver(els => els.forEach(e => {
+    if (e.isIntersecting) e.target.classList.add('visible');
+  }), { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  function openAuth(tab) {
+    document.getElementById('authModal').classList.add('active');
+    switchTab(tab);
+  }
+  function closeAuth() {
+    document.getElementById('authModal').classList.remove('active');
+    clearMessages();
+  }
+  function switchTab(tab) {
+    const isLogin = tab === 'login';
+    document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+    document.getElementById('signupForm').style.display = isLogin ? 'none' : 'block';
+    document.getElementById('tabLogin').classList.toggle('active', isLogin);
+    document.getElementById('tabSignup').classList.toggle('active', !isLogin);
+    document.getElementById('authTitle').textContent = isLogin ? 'Welcome Back' : 'Create Account';
+    document.getElementById('authSubtitle').textContent = isLogin
+      ? 'Sign in to your merchant dashboard'
+      : 'Start your 7-day free trial today';
+    clearMessages();
+  }
+  function showError(msg) {
+    const el = document.getElementById('authError');
+    el.textContent = msg; el.classList.add('show');
+    document.getElementById('authSuccess').classList.remove('show');
+  }
+  function showSuccess(msg) {
+    const el = document.getElementById('authSuccess');
+    el.textContent = msg; el.classList.add('show');
+    document.getElementById('authError').classList.remove('show');
+  }
+  function clearMessages() {
+    document.getElementById('authError').classList.remove('show');
+    document.getElementById('authSuccess').classList.remove('show');
+  }
+  function setLoading(btn, loading) {
+    const el = document.getElementById(btn);
+    el.disabled = loading;
+    el.innerHTML = loading ? '<span class="spinner"></span> Please wait…' : (btn === 'loginBtn' ? 'Sign In' : 'Create Account — Free Trial');
+  }
+
+  async function doLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!email || !password) return showError('Please fill in all fields.');
+    setLoading('loginBtn', true);
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    setLoading('loginBtn', false);
+    if (error) return showError(error.message);
+    window.location.href = 'dashboard.html';
+  }
+
+  async function doSignup() {
+    const name = document.getElementById('signupName').value.trim();
+    const email = document.getElementById('signupEmail').value.trim();
+    const password = document.getElementById('signupPassword').value;
+    if (!name || !email || !password) return showError('Please fill in all fields.');
+    if (password.length < 8) return showError('Password must be at least 8 characters.');
+    setLoading('signupBtn', true);
+    const { error } = await sb.auth.signUp({
+      email, password,
+      options: { data: { full_name: name } }
+    });
+    setLoading('signupBtn', false);
+    if (error) return showError(error.message);
+    showSuccess('✅ Account created! Check your email to confirm, then sign in.');
+  }
+
+  // Close modal on overlay click
+  document.getElementById('authModal').addEventListener('click', function(e) {
+    if (e.target === this) closeAuth();
+  });
+</script>
+</body>
+</html>
